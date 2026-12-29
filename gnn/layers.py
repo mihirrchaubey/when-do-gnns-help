@@ -41,12 +41,28 @@ def with_self_loops(edge_index, n):
 
 
 @cache_last
+def without_self_loops(edge_index, n):
+    """Edge set of A alone, for the variants with a separate self weight."""
+    return edge_index[:, edge_index[0] != edge_index[1]]
+
+
+def symmetric_norm(edge_index, n):
+    src, dst = edge_index
+    deg = scatter_sum(torch.ones(dst.numel(), dtype=torch.double, device=dst.device),
+                      dst, n)  # >= 1 at both ends of every edge (undirected graph)
+    return src, dst, (deg[src] * deg[dst]).rsqrt()
+
+
+@cache_last
 def gcn_edges(edge_index, n):
     """Edges of A + I and their GCN weights 1 / sqrt(d~_src d~_dst)."""
-    src, dst = with_self_loops(edge_index, n)
-    deg = scatter_sum(torch.ones(dst.numel(), dtype=torch.double, device=dst.device),
-                      dst, n)  # >= 1 because of the self-loop
-    return src, dst, (deg[src] * deg[dst]).rsqrt()
+    return symmetric_norm(with_self_loops(edge_index, n), n)
+
+
+@cache_last
+def gcn_edges_no_loops(edge_index, n):
+    """Edges of A and their weights 1 / sqrt(d_src d_dst)."""
+    return symmetric_norm(without_self_loops(edge_index, n), n)
 
 
 def edge_softmax(scores, index, n):
@@ -57,6 +73,12 @@ def edge_softmax(scores, index, n):
     top = top.scatter_reduce(0, idx, scores.detach(), reduce="amax")
     exp = (scores - top[index]).exp()
     return exp / scatter_sum(exp, index, n)[index]
+
+
+def make_self_weight(in_dim, out_dim):
+    weight = nn.Parameter(torch.empty(in_dim, out_dim))
+    nn.init.xavier_uniform_(weight)
+    return weight
 
 
 class MLPLayer(nn.Module):
@@ -73,19 +95,27 @@ class MLPLayer(nn.Module):
 
 
 class GCNLayer(nn.Module):
-    """H' = D~^{-1/2} (A + I) D~^{-1/2} H W + b."""
+    """H' = D~^{-1/2} (A + I) D~^{-1/2} H W + b.
 
-    def __init__(self, in_dim, out_dim):
+    separate_self=True: H' = H W_self + D^{-1/2} A D^{-1/2} H W + b.
+    """
+
+    def __init__(self, in_dim, out_dim, separate_self=False):
         super().__init__()
         self.weight = nn.Parameter(torch.empty(in_dim, out_dim))
         self.bias = nn.Parameter(torch.zeros(out_dim))
         nn.init.xavier_uniform_(self.weight)
+        self.weight_self = make_self_weight(in_dim, out_dim) if separate_self else None
 
     def forward(self, x, edge_index):
         n = x.size(0)
-        src, dst, norm = gcn_edges(edge_index, n)
+        edges = gcn_edges if self.weight_self is None else gcn_edges_no_loops
+        src, dst, norm = edges(edge_index, n)
         h = x @ self.weight
-        return scatter_sum(norm.to(x.dtype).view(-1, 1) * h[src], dst, n) + self.bias
+        out = scatter_sum(norm.to(x.dtype).view(-1, 1) * h[src], dst, n)
+        if self.weight_self is not None:
+            out = out + x @ self.weight_self
+        return out + self.bias
 
 
 class SAGELayer(nn.Module):
@@ -113,10 +143,11 @@ class GATLayer(nn.Module):
 
     alpha_ij = softmax_j( LeakyReLU( a_src . W h_j + a_dst . W h_i ) )
     Heads are concatenated (``concat=True``) or averaged.
+    separate_self=True: the sum and softmax run over N(i) only, and W_self h_i is added.
     """
 
     def __init__(self, in_dim, out_dim, heads=1, concat=True, attn_dropout=0.0,
-                 negative_slope=0.2):
+                 negative_slope=0.2, separate_self=False):
         super().__init__()
         self.heads, self.out_dim, self.concat = heads, out_dim, concat
         self.attn_dropout, self.negative_slope = attn_dropout, negative_slope
@@ -126,10 +157,13 @@ class GATLayer(nn.Module):
         self.bias = nn.Parameter(torch.zeros(heads * out_dim if concat else out_dim))
         for p in (self.weight, self.att_src, self.att_dst):
             nn.init.xavier_uniform_(p)
+        self.weight_self = (make_self_weight(in_dim, self.bias.numel())
+                            if separate_self else None)
 
     def forward(self, x, edge_index):
         n = x.size(0)
-        src, dst = with_self_loops(edge_index, n)
+        edges = with_self_loops if self.weight_self is None else without_self_loops
+        src, dst = edges(edge_index, n)
         h = (x @ self.weight).view(n, self.heads, self.out_dim)
         # a^T [W h_i || W h_j] splits into one term per endpoint.
         score_src = (h * self.att_src).sum(-1)
@@ -139,4 +173,6 @@ class GATLayer(nn.Module):
         alpha = F.dropout(alpha, self.attn_dropout, self.training)
         out = scatter_sum(alpha.unsqueeze(-1) * h[src], dst, n)
         out = out.flatten(1) if self.concat else out.mean(1)
+        if self.weight_self is not None:
+            out = out + x @ self.weight_self
         return out + self.bias

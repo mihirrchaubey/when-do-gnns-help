@@ -5,15 +5,22 @@ from torch import nn
 from .layers import GATLayer, GCNLayer, MLPLayer, SAGELayer
 
 MODELS = ["MLP", "GCN", "GraphSAGE", "GAT"]
+# GCN and GAT with a separate weight matrix for a node's own features
+VARIANTS = ["GCN-sep", "GAT-sep"]
 GAT_HEADS = 8
 
 
 def make_layer(kind, in_dim, out_dim, dropout, last):
-    if kind == "GAT":
+    sep = kind.endswith("-sep")
+    if kind in ("GAT", "GAT-sep"):
         if last:
-            return GATLayer(in_dim, out_dim, 1, concat=False, attn_dropout=dropout)
+            return GATLayer(in_dim, out_dim, 1, concat=False, attn_dropout=dropout,
+                            separate_self=sep)
         # out_dim is the total width, so GAT hidden states match the other models
-        return GATLayer(in_dim, out_dim // GAT_HEADS, GAT_HEADS, attn_dropout=dropout)
+        return GATLayer(in_dim, out_dim // GAT_HEADS, GAT_HEADS, attn_dropout=dropout,
+                        separate_self=sep)
+    if kind == "GCN-sep":
+        return GCNLayer(in_dim, out_dim, separate_self=True)
     return {"MLP": MLPLayer, "GCN": GCNLayer, "GraphSAGE": SAGELayer}[kind](in_dim, out_dim)
 
 
@@ -27,7 +34,7 @@ class Net(nn.Module):
             make_layer(kind, dims[k], dims[k + 1], dropout, k == num_layers - 1)
             for k in range(num_layers))
         self.dropout = dropout
-        self.act = F.elu if kind == "GAT" else F.relu
+        self.act = F.elu if kind in ("GAT", "GAT-sep") else F.relu
 
     def forward(self, x, edge_index, return_hidden=False):
         hidden = []

@@ -59,6 +59,38 @@ def test_matches_pyg(kind, graph):
                                    rtol=1e-8, atol=1e-8)
 
 
+@pytest.mark.parametrize("graph", [random_graph, cora])
+@pytest.mark.parametrize("kind", ["GCN", "GAT-concat", "GAT-mean"])
+def test_separate_self_matches_pyg(kind, graph):
+    """Variant = PyG layer without self-loops + a bias-free linear map of the node."""
+    x, ei = graph()
+    f = x.size(1)
+    concat = kind == "GAT-concat"
+    if kind == "GCN":
+        ours, theirs = GCNLayer(f, 8, separate_self=True), GCNConv(f, 8, add_self_loops=False)
+        pairs = []
+    else:
+        ours = GATLayer(f, 4, 3, concat=concat, separate_self=True)
+        theirs = GATConv(f, 4, 3, concat=concat, add_self_loops=False)
+        pairs = [(ours.att_src, theirs.att_src, False), (ours.att_dst, theirs.att_dst, False)]
+    own = torch.nn.Linear(f, ours.bias.numel(), bias=False).double()
+    ours, theirs = ours.double(), theirs.double()
+    pairs += [(ours.weight, theirs.lin.weight, True), (ours.bias, theirs.bias, False),
+              (ours.weight_self, own.weight, True)]
+    with torch.no_grad():
+        for p, q, transpose in pairs:
+            p.copy_(torch.randn_like(p))
+            q.copy_(p.T if transpose else p)
+    out_a, out_b = ours(x, ei), theirs(x, ei) + own(x)
+    torch.testing.assert_close(out_a, out_b, rtol=1e-9, atol=1e-9)
+    target = torch.randn_like(out_a)
+    (out_a * target).sum().backward()
+    (out_b * target).sum().backward()
+    for p, q, transpose in pairs:
+        torch.testing.assert_close(p.grad, q.grad.T if transpose else q.grad,
+                                   rtol=1e-8, atol=1e-8)
+
+
 def test_mlp_matches_linear():
     x, _ = random_graph()
     a, b = MLPLayer(12, 8).double(), torch.nn.Linear(12, 8).double()
