@@ -17,3 +17,38 @@ were chosen on validation data only, with the same budget for every model.
 |---|---|---|---|---|
 | Cora | 60.83 ± 0.91 | 82.51 ± 0.71 | 81.41 ± 0.35 | 82.76 ± 0.47 |
 <!-- results:end -->
+
+Full tables, including homophily and the chosen hyperparameters:
+[results/summary.md](results/summary.md).
+
+## Reproduce
+
+Tested on Ubuntu 24.04 (WSL2), Python 3.12, PyTorch 2.10.0 (CUDA 12.8), PyTorch
+Geometric 2.8.1, RTX 4060 Laptop GPU with 8 GB. It also runs without a GPU, more slowly.
+PyTorch is pinned because PyG 2.8.1 fails to import with PyTorch 2.16.
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r requirements.txt   # exact versions: requirements.lock.txt
+
+.venv/bin/python -m pytest -q        # layers against PyG, homophily, determinism
+./run_all.sh Cora                    # one dataset
+./run_all.sh                         # all four datasets
+.venv/bin/python summarize.py        # tables and figure from the saved runs
+```
+
+Data is downloaded to `data/` on first use. `run.py` skips any model that already has a
+result file, so to rerun one, delete `results/<dataset>/<model>.json` first. Repeating a
+run on the same machine gives identical numbers; other hardware can differ slightly.
+
+## Files
+
+| Path | Content |
+|---|---|
+| `gnn/layers.py` | MLP, GCN, GraphSAGE and GAT layers |
+| `gnn/models.py` | the shared two-layer network |
+| `gnn/data.py` | dataset loading, homophily |
+| `gnn/train.py` | training loop with early stopping |
+| `run.py`, `run_all.sh` | tuning and 10-seed evaluation |
+| `summarize.py` | tables and main figure |
+| `results/<dataset>/<model>.json` | every run, tuning included |
