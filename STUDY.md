@@ -91,3 +91,93 @@ overflow without changing the result.
   compares outputs **and gradients**, on a random graph with an isolated node and on
   Cora. Layers are compared without dropout.
 
+## 6. Fifteen likely interview questions
+
+**1. What does message passing mean?**
+Each node builds a message from each neighbour, combines the messages with an
+order-independent function (sum, mean, attention-weighted sum), and updates its own
+vector. After k layers a node depends on its k-hop neighbourhood.
+
+**2. Why must the aggregation be permutation invariant?**
+Neighbours have no natural order. If the output changed when nodes were renumbered, the
+model would learn from arbitrary ids. A sum over `edge_index` does not depend on the
+order of its columns. The full layer is permutation *equivariant*: renumbering the nodes
+renumbers the outputs in the same way.
+
+**3. Why does GCN add self-loops and normalize by degree?**
+Without self-loops a node's update ignores its own features. Without normalization, high
+degree nodes get large vectors, and scales grow with each layer. The symmetric form
+`D~^(-1/2) A~ D~^(-1/2)` has eigenvalues in (-1, 1], so repeated use does not blow up.
+
+**4. Where does the GCN formula come from?**
+From spectral graph convolution: a filter on the Laplacian's eigenvalues, approximated by
+a first-order polynomial of the Laplacian, so no eigendecomposition is needed. Kipf and
+Welling then merge the two coefficients into one and replace `I + D^(-1/2) A D^(-1/2)`
+by the version with self-loops, for numerical stability.
+
+**5. What is the key difference between GCN and GraphSAGE here?**
+GCN applies the same `W` to a node and its neighbours and then mixes them. GraphSAGE has
+a separate `W_self`, so it can keep a node's own features apart from its neighbours', or
+ignore the neighbours by setting `W_neigh` to zero. A GraphSAGE layer therefore contains
+the MLP layer as a special case; a GCN layer does not.
+
+**6. How does GAT differ from GCN?**
+GCN's edge weights are fixed by the degrees. GAT computes them from the features of both
+endpoints and normalizes with a softmax over the neighbourhood. The weights are positive
+and sum to 1, so a single head can down-weight a neighbour but never subtract it.
+
+**7. What is a known weakness of GAT's attention?**
+It is "static": the score is a LeakyReLU of (a term from j) + (a term from i). The
+LeakyReLU is monotonic, so within one head the ranking of neighbours by score is the same
+for every target node i. GATv2 applies the nonlinearity before the attention vector to
+fix this.
+
+**8. What is homophily, and why use the adjusted version?**
+Edge homophily is the share of edges that join same-class nodes. It is hard to compare
+across datasets, because with few or unbalanced classes many edges match by chance.
+Adjusted homophily subtracts the match rate expected from class degrees alone and
+rescales, so 0 means "no more than chance" and 1 means "always". The code is
+`homophily` in [gnn/data.py](gnn/data.py).
+
+**9. Does low homophily mean GNNs fail?**
+Not by itself. What matters is whether the neighbours are *informative*. If class A nodes
+always link to class B nodes, homophily is 0 but the neighbourhood identifies the class
+exactly. The architecture also matters: see the Roman-empire rows in
+[REPORT.md](REPORT.md).
+
+**10. How did you avoid leaking test data?**
+Hyperparameters and the stopping epoch use validation nodes only. `run.py` deletes the
+test accuracy of every tuning run, so it is not even stored. Tuning seeds differ from
+evaluation seeds. On Roman-empire each of the ten splits is tuned separately, because a
+validation node of one split can be a test node of another.
+
+**11. This is transductive learning. What does that mean?**
+The whole graph, including test nodes' features and edges, is visible in training; only
+test *labels* are hidden. In the inductive setting test nodes are unseen. All four layers
+could run on new nodes, since no weight is tied to a particular node, but we did not test
+that.
+
+**12. What does the standard deviation in your table measure?**
+On Cora, CiteSeer and PubMed the split is fixed, so it only covers initialization and
+dropout. On Roman-empire each seed also has its own split and its own tuned
+configuration. Neither covers the choice of dataset. It is the spread of single runs, not
+the uncertainty of the mean, which is smaller by a factor of about sqrt(10).
+
+**13. What is over-smoothing?**
+Each GCN layer averages over neighbours. Repeating the averaging pulls the vectors in a
+connected component towards a common direction, so nodes become hard to tell apart. The
+Dirichlet energy `trace(H^T L H)` measures how much vectors differ across edges.
+Over-smoothing is only one cause of poor deep GCNs; vanishing gradients and harder
+optimization are others, and low *training* accuracy points to those.
+
+**14. Why does the number of zero eigenvalues of the Laplacian equal the number of
+connected components?**
+`x^T L x = sum over edges of (x_i/sqrt(d_i) - x_j/sqrt(d_j))^2`. It is zero only if
+`x_i/sqrt(d_i)` is constant along every edge, so constant on each component. Each component
+gives one free constant, hence one independent eigenvector with eigenvalue 0.
+
+**15. What is the cost of a layer, and how would you scale it?**
+For GCN with input width F and output width F', about O(N F F') for the transform and
+O(E F') for the sum. We train on the full graph at once, so memory grows with the graph.
+For larger graphs: sample neighbours (GraphSAGE), sample subgraphs (Cluster-GCN,
+GraphSAINT), or propagate features once in advance and train an MLP on them (SGC, SIGN).

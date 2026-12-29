@@ -13,5 +13,7 @@ Test accuracy (%), mean ± sample standard deviation over 10 seeds. Hyperparamet
 were chosen on validation data only, with the same budget for every model.
 
 <!-- results:start -->
-Not run yet.
+| Dataset | MLP | GCN | GraphSAGE | GAT |
+|---|---|---|---|---|
+| Cora | 60.83 ± 0.91 | 82.51 ± 0.71 | 81.41 ± 0.35 | 82.76 ± 0.47 |
 <!-- results:end -->
