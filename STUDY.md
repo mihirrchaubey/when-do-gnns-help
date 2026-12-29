@@ -81,7 +81,26 @@ of two dot products, so each node's half is computed once and looked up per edge
 `edge_softmax` subtracts the largest score of each neighbourhood first, which prevents
 overflow without changing the result.
 
-## 5. How the layers are used and checked
+## 5. Separate self weight: `separate_self=True`
+
+These variants (`GCN-sep`, `GAT-sep`) test whether mixing a node with its neighbours
+explains the Roman-empire result. Two things change: the self-loop is removed, and the
+node's own features get their own matrix, as in GraphSAGE.
+
+    GCN-sep:  H'   = H W_self + D^(-1/2) A D^(-1/2) H W + b
+    GAT-sep:  h_i' = W_self h_i + sum over j in N(i) of alpha_ij W h_j + b
+
+| Equation | Code |
+|---|---|
+| neighbours only, no self-loop | `without_self_loops(edge_index, n)` |
+| GCN weights from the plain degrees `d_i` | `gcn_edges_no_loops` |
+| GAT softmax over N(i) only | same code as GAT, on the edges without loops |
+| `W_self h_i` | `out + x @ self.weight_self` |
+
+The variants have more parameters than the originals, because of `W_self`. A better
+score could in principle come from that alone.
+
+## 6. How the layers are used and checked
 
 - `Net` in [gnn/models.py](gnn/models.py): dropout -> layer -> activation, then dropout
   -> output layer. Two layers, so each node sees neighbours up to two hops away. Hidden
@@ -89,9 +108,12 @@ overflow without changing the result.
   in its paper; the others use ReLU.
 - [tests/test_layers.py](tests/test_layers.py) copies our weights into the PyG layer and
   compares outputs **and gradients**, on a random graph with an isolated node and on
-  Cora. Layers are compared without dropout.
+  Cora. Layers are compared without dropout. The `-sep` variants are compared with a PyG
+  layer without self-loops plus a bias-free linear map.
+- [tests/test_training.py](tests/test_training.py) checks that a seed gives the same
+  result twice, and that saved results still come out of the current code.
 
-## 6. Fifteen likely interview questions
+## 7. Fifteen likely interview questions
 
 **1. What does message passing mean?**
 Each node builds a message from each neighbour, combines the messages with an
@@ -119,7 +141,9 @@ by the version with self-loops, for numerical stability.
 GCN applies the same `W` to a node and its neighbours and then mixes them. GraphSAGE has
 a separate `W_self`, so it can keep a node's own features apart from its neighbours', or
 ignore the neighbours by setting `W_neigh` to zero. A GraphSAGE layer therefore contains
-the MLP layer as a special case; a GCN layer does not.
+the MLP layer as a special case; a GCN layer does not. We tested whether this matters by
+giving GCN its own `W_self` (GCN-sep, section 5): on Roman-empire it went from 50.7% to
+80.5%, but on Cora it fell from 82.5% to 80.8%.
 
 **6. How does GAT differ from GCN?**
 GCN's edge weights are fixed by the degrees. GAT computes them from the features of both
@@ -143,7 +167,11 @@ rescales, so 0 means "no more than chance" and 1 means "always". The code is
 Not by itself. What matters is whether the neighbours are *informative*. If class A nodes
 always link to class B nodes, homophily is 0 but the neighbourhood identifies the class
 exactly. The architecture also matters. On Roman-empire (edge homophily 0.05) GraphSAGE
-beat the MLP by 13.0 points while GCN lost by 15.4 and GAT by 12.8; see
+beat the MLP by 13.0 points while GCN lost by 15.4 and GAT by 12.8. Adding a separate self
+weight turned those losses into gains of 14.4 and 13.1. This idea is from Zhu et al. (2020),
+and Platonov et al. (2023) already showed it for GAT on this dataset. Their plain GCN and
+GAT also beat their MLP-like baseline, most likely because, unlike ours, they have skip connections
+and layer normalization. See sections 5 and 6 of
 [REPORT.md](REPORT.md).
 
 **10. How did you avoid leaking test data?**

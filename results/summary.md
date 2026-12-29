@@ -18,6 +18,24 @@
 | PubMed | 0.802 | 0.792 | 0.686 | +4.74 ± 0.64 | +3.81 ± 0.68 | +3.97 ± 0.60 |
 | Roman-empire | 0.047 | 0.046 | -0.047 | -15.37 ± 0.79 | +12.98 ± 0.38 | -12.83 ± 1.78 |
 
+## Separate self weight: test accuracy (%)
+
+| Dataset | GCN | GCN-sep | GAT | GAT-sep |
+|---|---|---|---|---|
+| Cora | 82.51 ± 0.71 | 80.78 ± 0.83 | 82.76 ± 0.47 | 79.55 ± 0.76 |
+| CiteSeer | 71.42 ± 0.45 | 69.85 ± 0.71 | 70.94 ± 1.70 | 71.54 ± 1.09 |
+| PubMed | 78.40 ± 0.26 | 78.66 ± 0.52 | 77.63 ± 0.51 | 77.62 ± 0.59 |
+| Roman-empire | 50.73 ± 0.48 | 80.50 ± 0.45 | 53.26 ± 1.36 | 79.14 ± 0.42 |
+
+## Separate self weight: per-seed differences (points) and mean train accuracy (%)
+
+| Dataset | GCN-sep - GCN | GAT-sep - GAT | GCN-sep - MLP | GAT-sep - MLP | GCN-sep - GraphSAGE | GAT-sep - GraphSAGE | GCN train acc | GCN-sep train acc | GAT train acc | GAT-sep train acc |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Cora | -1.73 ± 0.85 | -3.21 ± 0.76 | +19.95 ± 0.97 | +18.72 ± 1.02 | -0.63 ± 0.97 | -1.86 ± 0.81 | 99.7 | 99.9 | 98.8 | 100.0 |
+| CiteSeer | -1.57 ± 0.77 | +0.60 ± 1.76 | +8.47 ± 1.30 | +10.16 ± 1.08 | -1.58 ± 1.25 | +0.11 ± 1.45 | 96.7 | 99.9 | 84.7 | 98.1 |
+| PubMed | +0.26 ± 0.69 | -0.01 ± 0.62 | +5.00 ± 0.80 | +3.96 ± 0.57 | +1.19 ± 0.73 | +0.15 ± 0.59 | 96.2 | 100.0 | 96.3 | 100.0 |
+| Roman-empire | +29.77 ± 0.89 | +25.88 ± 1.63 | +14.40 ± 0.52 | +13.05 ± 0.50 | +1.43 ± 0.52 | +0.07 ± 0.57 | 57.4 | 96.1 | 61.3 | 91.8 |
+
 ## Dataset statistics (undirected edges)
 
 | Dataset | Nodes | Edges | Features | Classes | Train nodes |

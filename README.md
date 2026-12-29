@@ -24,6 +24,22 @@ were chosen on validation data only, with the same budget for every model.
 GNNs beat the MLP on all three homophilous citation networks. On heterophilous
 Roman-empire only GraphSAGE does; GCN and GAT fall well below the MLP.
 
+To test why, we gave GCN and GAT a separate weight matrix for the node's own features
+("-sep"), with the same tuning budget, splits and seeds:
+
+<!-- variants:start -->
+| Dataset | GCN | GCN-sep | GAT | GAT-sep |
+|---|---|---|---|---|
+| Cora | 82.51 ± 0.71 | 80.78 ± 0.83 | 82.76 ± 0.47 | 79.55 ± 0.76 |
+| CiteSeer | 71.42 ± 0.45 | 69.85 ± 0.71 | 70.94 ± 1.70 | 71.54 ± 1.09 |
+| PubMed | 78.40 ± 0.26 | 78.66 ± 0.52 | 77.63 ± 0.51 | 77.62 ± 0.59 |
+| Roman-empire | 50.73 ± 0.48 | 80.50 ± 0.45 | 53.26 ± 1.36 | 79.14 ± 0.42 |
+<!-- variants:end -->
+
+This supports the explanation: on Roman-empire the change adds 30 points to GCN and 26 to
+GAT, enough to beat the MLP. It lowers accuracy on Cora, so it is not always better. The
+idea comes from earlier work; see sections 5 and 6 of the report.
+
 Full tables, including homophily and the chosen hyperparameters:
 [results/summary.md](results/summary.md).
 
@@ -40,6 +56,7 @@ uv pip install --python .venv/bin/python -r requirements.txt   # exact versions:
 .venv/bin/python -m pytest -q        # layers against PyG, homophily, determinism
 ./run_all.sh Cora                    # one dataset
 ./run_all.sh                         # all four datasets
+./run_variants.sh                    # GCN and GAT with a separate self weight
 .venv/bin/python summarize.py        # tables and figure from the saved runs
 .venv/bin/python cap_check.py GCN    # epoch-cap check (also GAT, GraphSAGE)
 
@@ -59,6 +76,7 @@ run on the same machine gives identical numbers; other hardware can differ sligh
 | `gnn/models.py` | the shared two-layer network |
 | `gnn/data.py` | dataset loading, homophily |
 | `gnn/train.py` | training loop with early stopping |
+| `run_variants.sh` | the separate-self-weight experiment |
 | `run.py`, `run_all.sh` | tuning and 10-seed evaluation |
 | `summarize.py` | tables and main figure |
 | `cap_check.py` | reruns epoch-capped runs with a higher cap |
