@@ -169,13 +169,16 @@ Each GCN layer averages over neighbours. Repeating the averaging pulls the vecto
 connected component towards a common direction, so nodes become hard to tell apart. The
 Dirichlet energy `trace(H^T L H)` measures how much vectors differ across edges.
 Over-smoothing is only one cause of poor deep GCNs; vanishing gradients and harder
-optimization are others, and low *training* accuracy points to those.
+optimization are others, and low *training* accuracy points to those. In our Cora runs,
+going from 2 to 4 layers fits over-smoothing (training accuracy stays near 100%), but at
+16 layers training accuracy is only 18%, so those networks mainly failed to train.
 
 **14. Why does the number of zero eigenvalues of the Laplacian equal the number of
 connected components?**
 `x^T L x = sum over edges of (x_i/sqrt(d_i) - x_j/sqrt(d_j))^2`. It is zero only if
 `x_i/sqrt(d_i)` is constant along every edge, so constant on each component. Each component
-gives one free constant, hence one independent eigenvector with eigenvalue 0.
+gives one free constant, hence one independent eigenvector with eigenvalue 0. On Cora,
+`depth.py` finds 78 of each.
 
 **15. What is the cost of a layer, and how would you scale it?**
 For GCN with input width F and output width F', about O(N F F') for the transform and

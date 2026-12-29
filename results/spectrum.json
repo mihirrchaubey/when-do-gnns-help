@@ -1,0 +1,18 @@
+{
+ "connected_components": 78,
+ "zero_tolerance": 1e-10,
+ "L": {
+  "zero_eigenvalues": 78,
+  "matches": true,
+  "largest_zero": 6.470814412953797e-15,
+  "smallest_nonzero": 0.00478400481050861,
+  "largest": 2.000000000000015
+ },
+ "L_self_loops": {
+  "zero_eigenvalues": 78,
+  "matches": true,
+  "largest_zero": 9.170021326443292e-15,
+  "smallest_nonzero": 0.0036206437489900967,
+  "largest": 1.4826305724416236
+ }
+}

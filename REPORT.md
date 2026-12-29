@@ -113,3 +113,37 @@ keeps a node's own features separate from its neighbours'.
   unrelated between models, so pairing them by seed there is arbitrary.
 - **Homophily is one summary of a graph.** It says whether neighbours share a class, not
   whether they are informative, which is what Roman-empire shows to matter.
+
+## Appendix: spectrum and depth on Cora
+
+**Spectrum.** For the normalized Laplacian `L = I - D^(-1/2) A D^(-1/2)`, the number of
+zero eigenvalues should equal the number of connected components. On Cora both are 78.
+The zeros are below 1e-14 and the next eigenvalue is 0.0048, so the count does not depend
+on the tolerance. The version with self-loops, which GCN uses, also has 78.
+
+**Depth.** We trained GCNs with 2, 4, 8 and 16 layers over 10 seeds, using the
+configuration selected for 2 layers. The Dirichlet energy `E = trace(H^T L H)`, with the
+self-loop Laplacian, measures how much linked nodes differ at the last hidden layer.
+Dividing by `‖H‖²` removes the effect of scale.
+
+| Layers | Test acc (%) | Train acc (%) | E | E / ‖H‖² |
+|---|---|---|---|---|
+| 2 | 82.51 ± 0.71 | 99.71 ± 0.60 | 156 ± 31 | 0.0597 ± 0.0017 |
+| 4 | 78.58 ± 1.22 | 99.50 ± 1.35 | 1730 ± 250 | 0.0214 ± 0.003 |
+| 8 | 51.58 ± 19.38 | 67.71 ± 33.33 | 7900 ± 7100 | 0.0287 ± 0.021 |
+| 16 | 22.49 ± 4.38 | 18.21 ± 2.08 | 103 ± 59 | 0.0455 ± 0.021 |
+
+![Accuracy and normalized Dirichlet energy by depth](figures/depth.png)
+
+*Figure 2. Line: mean. Dots: the 10 seeds.*
+
+Accuracy falls with depth, but energy does not fall steadily, contrary to the simple
+over-smoothing account. From 2 to 4 layers the pattern fits over-smoothing: normalized
+energy drops by about two thirds and test accuracy by 4 points, while training accuracy
+stays near 100%. Beyond that, training itself fails. All 16-layer runs stay at 14-21%
+training accuracy, where chance is 14%. At 8 layers, the two seeds with the highest
+energy (0.055 and 0.079) are the two that barely trained (19% and 15%); the other eight
+lie between 0.014 and 0.023. The higher mean energy of deep models thus comes largely
+from networks that did not learn. This experiment cannot separate over-smoothing from
+optimization failure at 8 and 16 layers. Tuning each depth, or adding residual
+connections, would be the next step.

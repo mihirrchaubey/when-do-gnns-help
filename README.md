@@ -42,9 +42,12 @@ uv pip install --python .venv/bin/python -r requirements.txt   # exact versions:
 ./run_all.sh                         # all four datasets
 .venv/bin/python summarize.py        # tables and figure from the saved runs
 .venv/bin/python cap_check.py GCN    # epoch-cap check (also GAT, GraphSAGE)
+
+for d in 2 4 8 16; do .venv/bin/python depth.py --train $d; done   # GCN depth on Cora
+.venv/bin/python depth.py            # Laplacian check, depth table and figure
 ```
 
-The full experiment took about 1.7 hours with four processes in parallel. Data is downloaded to `data/` on first use. `run.py` skips any model that already has a
+All four datasets took about 65 minutes in total with four parallel processes. Data is downloaded to `data/` on first use. `run.py` skips any model that already has a
 result file, so to rerun one, delete `results/<dataset>/<model>.json` first. Repeating a
 run on the same machine gives identical numbers; other hardware can differ slightly.
 
@@ -59,4 +62,5 @@ run on the same machine gives identical numbers; other hardware can differ sligh
 | `run.py`, `run_all.sh` | tuning and 10-seed evaluation |
 | `summarize.py` | tables and main figure |
 | `cap_check.py` | reruns epoch-capped runs with a higher cap |
+| `depth.py` | Laplacian spectrum check and GCN depth experiment on Cora |
 | `results/<dataset>/<model>.json` | every run, tuning included |
