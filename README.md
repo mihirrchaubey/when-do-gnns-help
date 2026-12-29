@@ -4,7 +4,7 @@ A small, reproducible comparison of an MLP with three graph neural networks (GCN
 GraphSAGE, GAT) on four node-classification datasets. The layers are written from
 scratch in PyTorch; PyTorch Geometric only loads the data and checks the layers.
 
-- [REPORT.md](REPORT.md): question, method, results, analysis, limitations
+- [REPORT.md](REPORT.md) ([PDF](REPORT.pdf), built by `make_pdf.py`): question, method, results, analysis, limitations
 - [STUDY.md](STUDY.md): each equation mapped to the code, plus interview questions
 
 ## Results
