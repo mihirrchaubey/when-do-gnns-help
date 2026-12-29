@@ -1,7 +1,9 @@
 """Cora: Laplacian spectrum check, then GCN accuracy and Dirichlet energy by depth.
 
-Writes results/depth.json, results/depth.md and figures/depth.png.
+    python depth.py --train 8    trains 10 seeds at depth 8 -> results/depth/8.json
+    python depth.py              spectrum check, table and figure from the saved runs
 """
+import argparse
 import json
 from pathlib import Path
 
@@ -61,31 +63,35 @@ def spectrum_check(data):
     return out
 
 
-def main():
+def train_depth(depth):
     data = load("Cora")
-    spec = spectrum_check(data)
-    print(json.dumps(spec, indent=1), flush=True)
     # The operator a GCN smooths with is I - L_self_loops, so measure energy with it.
     lap = normalized_laplacian(data.edge_index, data.num_nodes, True).to(device())
     data = data.to(device())
     # Hyperparameters: the 2-layer GCN's selection from run.py, for every depth.
     cfg = json.loads(Path("results/Cora/GCN.json").read_text())["tuning"][0]["chosen"]
-    runs = {}
-    for depth in DEPTHS:
-        runs[depth] = []
-        for seed in SEEDS:
-            res, net = train_once(data, "GCN", cfg, seed, num_layers=depth, return_model=True)
-            with torch.no_grad():
-                hidden = net(data.x, data.edge_index, return_hidden=True)[1]
-            energies = [dirichlet(h, lap) for h in hidden]
-            res["energy"] = [e for e, _ in energies]
-            res["energy_ratio"] = [r for _, r in energies]
-            runs[depth].append(res)
-        print(depth, "layers:", ms(np.array([100 * r["test_acc"] for r in runs[depth]])),
-              flush=True)
-    x_energy = dirichlet(data.x, lap)
-    Path("results/depth.json").write_text(json.dumps(
-        {"spectrum": spec, "cfg": cfg, "input_energy": x_energy, "runs": runs}, indent=1))
+    runs = []
+    for seed in SEEDS:
+        res, net = train_once(data, "GCN", cfg, seed, num_layers=depth, return_model=True)
+        with torch.no_grad():
+            hidden = net(data.x, data.edge_index, return_hidden=True)[1]
+        energies = [dirichlet(h, lap) for h in hidden]
+        res["energy"] = [e for e, _ in energies]
+        res["energy_ratio"] = [r for _, r in energies]
+        runs.append(res)
+    Path("results/depth").mkdir(exist_ok=True)
+    Path(f"results/depth/{depth}.json").write_text(
+        json.dumps({"cfg": cfg, "runs": runs}, indent=1))
+
+
+def main():
+    data = load("Cora")
+    spec = spectrum_check(data)
+    print(json.dumps(spec, indent=1), flush=True)
+    Path("results/spectrum.json").write_text(json.dumps(spec, indent=1))
+    x_energy = dirichlet(data.x, normalized_laplacian(data.edge_index, data.num_nodes, True))
+    runs = {d: json.loads(Path(f"results/depth/{d}.json").read_text())["runs"]
+            for d in DEPTHS}
 
     col = lambda d, f: np.array([f(r) for r in runs[d]])
     test = {d: col(d, lambda r: 100 * r["test_acc"]) for d in DEPTHS}
@@ -124,4 +130,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--train", type=int, choices=DEPTHS)
+    depth = ap.parse_args().train
+    train_depth(depth) if depth else main()

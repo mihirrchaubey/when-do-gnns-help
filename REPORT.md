@@ -36,3 +36,80 @@ validation epoch.
 degrees: 0 means chance level, 1 means every edge matches. It uses all labels, so it
 describes the datasets and plays no part in training.
 
+## 3. Results
+
+Test accuracy (%), mean ± sample standard deviation over 10 seeds:
+
+| Dataset | MLP | GCN | GraphSAGE | GAT |
+|---|---|---|---|---|
+| Cora | 60.83 ± 0.91 | 82.51 ± 0.71 | 81.41 ± 0.35 | 82.76 ± 0.47 |
+| CiteSeer | 61.38 ± 0.98 | 71.42 ± 0.45 | 71.43 ± 0.99 | 70.94 ± 1.70 |
+| PubMed | 73.66 ± 0.55 | 78.40 ± 0.26 | 77.47 ± 0.40 | 77.63 ± 0.51 |
+| Roman-empire | 66.10 ± 0.51 | 50.73 ± 0.48 | 79.07 ± 0.53 | 53.26 ± 1.36 |
+
+Homophily, and gain over the MLP in percentage points:
+
+| Dataset | Edge homophily | Adjusted homophily | GCN | GraphSAGE | GAT |
+|---|---|---|---|---|---|
+| Cora | 0.810 | 0.771 | +21.68 | +20.58 | +21.93 |
+| CiteSeer | 0.736 | 0.671 | +10.04 | +10.05 | +9.56 |
+| PubMed | 0.802 | 0.686 | +4.74 | +3.81 | +3.97 |
+| Roman-empire | 0.047 | -0.047 | -15.37 | +12.98 | -12.83 |
+
+![Gain over the MLP for each dataset](figures/homophily_gain.png)
+
+*Figure 1. Gain of each GNN over the MLP. Bars show ± one standard deviation of the
+per-seed difference. Datasets are ordered by adjusted homophily and evenly spaced, so
+horizontal distances carry no meaning.*
+
+## 4. Analysis
+
+**On the three homophilous datasets, every GNN beats the MLP.** The gains range from 4 to
+22 points. The choice of GNN matters little there: on each dataset the three GNNs are
+within 1.4 points of each other.
+
+**Homophily does not predict the size of the gain.** CiteSeer and PubMed have almost the
+same adjusted homophily (0.67 and 0.69), but GNNs gain about 10 points on CiteSeer and 4
+on PubMed. Edge homophily misorders them too: PubMed's is nearly equal to Cora's, with a
+gain about five times smaller. One visible difference is the baseline. The MLP already
+reaches 73.7% on PubMed, against about 61% on the other two, which may leave less for the
+graph to add. PubMed also has only three classes, so accuracies are not directly
+comparable.
+
+**With low homophily, the result depends on the architecture.** On Roman-empire edges
+join same-class nodes slightly *less* often than chance. GCN and GAT fall 15 and 13
+points below the MLP, yet GraphSAGE beats it by 13. So the neighbours do carry useful
+information, but only GraphSAGE exploits it.
+
+A likely reason is how each layer treats a node's own features. GCN and GAT apply one
+weight matrix to the node and its neighbours and then average them, which blurs the
+node's own signal when neighbours belong to other classes. GraphSAGE has a separate
+matrix for the node itself, so it can keep that signal and use the neighbours as extra
+input. Training accuracy fits this reading: GCN and GAT average 57% and 61% on their own
+training nodes, below the MLP's 71%, while GraphSAGE reaches 97%. They underfit rather
+than overfit. We did not isolate the cause. A direct test would add a separate self
+weight to GCN and GAT.
+
+**Answer.** In these experiments the graph helped whenever homophily was high, by an
+amount homophily did not predict. When homophily was low, it helped only the model that
+keeps a node's own features separate from its neighbours'.
+
+## 5. Limitations
+
+- **Four datasets, one of them heterophilous.** This is too few to estimate a relation
+  between homophily and gain, so we report no correlation.
+- **Homophily is confounded with other differences.** The citation networks have 20
+  labelled nodes per class, while Roman-empire trains on half its nodes. Domain, features
+  and number of classes differ too.
+- **Small, shared setup.** Two layers, width 64, 12 configurations, no residual
+  connections or normalization. Deeper or better tuned models could change the numbers,
+  especially on Roman-empire, where the selected dropout was always the lowest offered.
+- **Epoch cap.** On Roman-empire, 8 of the 40 final runs reached the 1,000-epoch limit
+  (5 GCN, 2 GAT, 1 GraphSAGE). Rerunning these with a limit of 4,000 changed accuracy by
+  at most 0.3 points for GCN, 1.8 for GAT and 0 for GraphSAGE. The table keeps the
+  original runs.
+- **What the deviations cover.** On the citation networks the split is fixed, so they
+  reflect initialization and dropout only, not the choice of split. Their seeds are also
+  unrelated between models, so pairing them by seed there is arbitrary.
+- **Homophily is one summary of a graph.** It says whether neighbours share a class, not
+  whether they are informative, which is what Roman-empire shows to matter.

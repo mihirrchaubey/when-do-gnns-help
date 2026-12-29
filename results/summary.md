@@ -5,18 +5,27 @@
 | Dataset | MLP | GCN | GraphSAGE | GAT |
 |---|---|---|---|---|
 | Cora | 60.83 ± 0.91 | 82.51 ± 0.71 | 81.41 ± 0.35 | 82.76 ± 0.47 |
+| CiteSeer | 61.38 ± 0.98 | 71.42 ± 0.45 | 71.43 ± 0.99 | 70.94 ± 1.70 |
+| PubMed | 73.66 ± 0.55 | 78.40 ± 0.26 | 77.47 ± 0.40 | 77.63 ± 0.51 |
+| Roman-empire | 66.10 ± 0.51 | 50.73 ± 0.48 | 79.07 ± 0.53 | 53.26 ± 1.36 |
 
 ## Homophily and gain over the MLP (percentage points, per-seed difference)
 
 | Dataset | Edge h | Node h | Adjusted h | GCN - MLP | GraphSAGE - MLP | GAT - MLP |
 |---|---|---|---|---|---|---|
 | Cora | 0.810 | 0.825 | 0.771 | +21.68 ± 1.19 | +20.58 ± 1.07 | +21.93 ± 0.80 |
+| CiteSeer | 0.736 | 0.717 | 0.671 | +10.04 ± 1.15 | +10.05 ± 1.73 | +9.56 ± 1.96 |
+| PubMed | 0.802 | 0.792 | 0.686 | +4.74 ± 0.64 | +3.81 ± 0.68 | +3.97 ± 0.60 |
+| Roman-empire | 0.047 | 0.046 | -0.047 | -15.37 ± 0.79 | +12.98 ± 0.38 | -12.83 ± 1.78 |
 
 ## Dataset statistics (undirected edges)
 
 | Dataset | Nodes | Edges | Features | Classes | Train nodes |
 |---|---|---|---|---|---|
 | Cora | 2,708 | 5,278 | 1433 | 7 | 140 |
+| CiteSeer | 3,327 | 4,552 | 3703 | 6 | 120 |
+| PubMed | 19,717 | 44,324 | 500 | 3 | 60 |
+| Roman-empire | 22,662 | 32,927 | 300 | 18 | 11,331 |
 
 ## Selected hyperparameters
 
@@ -26,9 +35,24 @@
 | Cora | GCN | lr 0.01, dropout 0.6, wd 0.0005 |
 | Cora | GraphSAGE | lr 0.01, dropout 0.6, wd 0.0005 |
 | Cora | GAT | lr 0.01, dropout 0.6, wd 0.0005 |
+| CiteSeer | MLP | lr 0.01, dropout 0.2, wd 0.005 |
+| CiteSeer | GCN | lr 0.003, dropout 0.6, wd 0.0005 |
+| CiteSeer | GraphSAGE | lr 0.01, dropout 0.2, wd 0.005 |
+| CiteSeer | GAT | lr 0.003, dropout 0.6, wd 0.005 |
+| PubMed | MLP | lr 0.01, dropout 0.2, wd 0.005 |
+| PubMed | GCN | lr 0.01, dropout 0.2, wd 0.005 |
+| PubMed | GraphSAGE | lr 0.003, dropout 0.6, wd 0.005 |
+| PubMed | GAT | lr 0.01, dropout 0.2, wd 0.005 |
+| Roman-empire | MLP | lr 0.01, dropout 0.2, wd 0.0005 (7/10 splits); lr 0.01, dropout 0.2, wd 0 (2/10 splits); lr 0.003, dropout 0.2, wd 0 (1/10 splits) |
+| Roman-empire | GCN | lr 0.01, dropout 0.2, wd 0.0005 (8/10 splits); lr 0.01, dropout 0.2, wd 0 (2/10 splits) |
+| Roman-empire | GraphSAGE | lr 0.01, dropout 0.2, wd 0 (7/10 splits); lr 0.003, dropout 0.2, wd 0 (2/10 splits); lr 0.01, dropout 0.2, wd 0.0005 (1/10 splits) |
+| Roman-empire | GAT | lr 0.01, dropout 0.2, wd 0.0005 (7/10 splits); lr 0.01, dropout 0.2, wd 0 (2/10 splits); lr 0.003, dropout 0.2, wd 0 (1/10 splits) |
 
 ## Compute time (tuning + evaluation, summed over models)
 
 | Dataset | Time |
 |---|---|
 | Cora | 17.4 min |
+| CiteSeer | 20.7 min |
+| PubMed | 34.1 min |
+| Roman-empire | 140.6 min |

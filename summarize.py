@@ -91,24 +91,28 @@ def main():
         head, rest = text.split(a)
         readme.write_text(head + a + "\n" + results + "\n" + b + rest.split(b)[1])
 
-    fig, ax = plt.subplots(figsize=(7, 4.2), dpi=200)
+    # Datasets are evenly spaced in order of homophily: on a numeric axis CiteSeer
+    # (0.67) and PubMed (0.69) would overlap.
+    order = sorted(gain, key=lambda d: hom[d]["adjusted"])
+    fig, ax = plt.subplots(figsize=(7, 4), dpi=200)
     style(ax)
     ax.axhline(0, color=MUTED, lw=1)
     for k, m in enumerate(gnns):
-        ds = [d for d in gain if m in gain[d]]
-        ax.errorbar([hom[d]["adjusted"] + 0.014 * (k - 1) for d in ds],
-                    [gain[d][m].mean() for d in ds],
-                    [gain[d][m].std(ddof=1) for d in ds], fmt=MARKERS[m], ms=8,
-                    color=COLORS[m], mec="white", mew=1, elinewidth=1.5, capsize=3,
-                    label=m)
-    tops = {d: max(v.mean() + v.std(ddof=1) for v in gain[d].values()) for d in gain}
-    for d in gain:
-        ax.annotate(d, (hom[d]["adjusted"], tops[d]), xytext=(0, 7),
-                    textcoords="offset points", ha="center", color=INK, fontsize=9)
-    ax.margins(x=0.1, y=0.14)
-    ax.set_xlabel("Adjusted homophily", color=INK)
+        xs = [i + 0.27 * (k - 1) for i, d in enumerate(order) if m in gain[d]]
+        g = [gain[d][m] for d in order if m in gain[d]]
+        ax.errorbar(xs, [v.mean() for v in g], [v.std(ddof=1) for v in g],
+                    fmt=MARKERS[m], ms=8, color=COLORS[m], mec="white", mew=1,
+                    elinewidth=1.5, capsize=3)
+        ax.plot([], [], MARKERS[m], ms=8, color=COLORS[m], label=m)
+        for x, v in zip(xs, g):
+            ax.annotate(f"{v.mean():+.1f}", (x, v.mean() + v.std(ddof=1)), xytext=(0, 6),
+                        textcoords="offset points", ha="center", color=INK, fontsize=7.5)
+    ax.set_xticks(range(len(order)),
+                  [f"{d}\n{hom[d]['adjusted']:.2f}" for d in order], color=INK)
+    ax.margins(x=0.08, y=0.12)
+    ax.set_xlabel("Dataset and its adjusted homophily (low to high)", color=INK)
     ax.set_ylabel("Test accuracy gain over MLP\n(percentage points)", color=INK)
-    ax.legend(frameon=False, labelcolor=INK, loc="best")
+    ax.legend(frameon=False, labelcolor=INK, loc="lower right")
     fig.tight_layout()
     Path("figures").mkdir(exist_ok=True)
     fig.savefig("figures/homophily_gain.png")

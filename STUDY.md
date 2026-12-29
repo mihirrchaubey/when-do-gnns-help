@@ -142,7 +142,8 @@ rescales, so 0 means "no more than chance" and 1 means "always". The code is
 **9. Does low homophily mean GNNs fail?**
 Not by itself. What matters is whether the neighbours are *informative*. If class A nodes
 always link to class B nodes, homophily is 0 but the neighbourhood identifies the class
-exactly. The architecture also matters: see the Roman-empire rows in
+exactly. The architecture also matters. On Roman-empire (edge homophily 0.05) GraphSAGE
+beat the MLP by 13.0 points while GCN lost by 15.4 and GAT by 12.8; see
 [REPORT.md](REPORT.md).
 
 **10. How did you avoid leaking test data?**

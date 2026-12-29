@@ -16,7 +16,13 @@ were chosen on validation data only, with the same budget for every model.
 | Dataset | MLP | GCN | GraphSAGE | GAT |
 |---|---|---|---|---|
 | Cora | 60.83 ± 0.91 | 82.51 ± 0.71 | 81.41 ± 0.35 | 82.76 ± 0.47 |
+| CiteSeer | 61.38 ± 0.98 | 71.42 ± 0.45 | 71.43 ± 0.99 | 70.94 ± 1.70 |
+| PubMed | 73.66 ± 0.55 | 78.40 ± 0.26 | 77.47 ± 0.40 | 77.63 ± 0.51 |
+| Roman-empire | 66.10 ± 0.51 | 50.73 ± 0.48 | 79.07 ± 0.53 | 53.26 ± 1.36 |
 <!-- results:end -->
+
+GNNs beat the MLP on all three homophilous citation networks. On heterophilous
+Roman-empire only GraphSAGE does; GCN and GAT fall well below the MLP.
 
 Full tables, including homophily and the chosen hyperparameters:
 [results/summary.md](results/summary.md).
@@ -35,9 +41,10 @@ uv pip install --python .venv/bin/python -r requirements.txt   # exact versions:
 ./run_all.sh Cora                    # one dataset
 ./run_all.sh                         # all four datasets
 .venv/bin/python summarize.py        # tables and figure from the saved runs
+.venv/bin/python cap_check.py GCN    # epoch-cap check (also GAT, GraphSAGE)
 ```
 
-Data is downloaded to `data/` on first use. `run.py` skips any model that already has a
+The full experiment took about 1.7 hours with four processes in parallel. Data is downloaded to `data/` on first use. `run.py` skips any model that already has a
 result file, so to rerun one, delete `results/<dataset>/<model>.json` first. Repeating a
 run on the same machine gives identical numbers; other hardware can differ slightly.
 
@@ -51,4 +58,5 @@ run on the same machine gives identical numbers; other hardware can differ sligh
 | `gnn/train.py` | training loop with early stopping |
 | `run.py`, `run_all.sh` | tuning and 10-seed evaluation |
 | `summarize.py` | tables and main figure |
+| `cap_check.py` | reruns epoch-capped runs with a higher cap |
 | `results/<dataset>/<model>.json` | every run, tuning included |
